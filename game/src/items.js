@@ -1,4 +1,4 @@
-// items.js — six comeback items, item boxes, projectiles and hazards.
+// items.js — eight comeback items, item boxes, projectiles and hazards.
 
 export const ITEMS = {
   pepper: { name: "Rocket Pepper", icon: "🌶", color: "#e63b4e", blurb: "Triple boost" },
@@ -7,6 +7,8 @@ export const ITEMS = {
   bubble: { name: "Bubble Shield", icon: "◯", color: "#37e0c8", blurb: "Blocks one hit" },
   star:   { name: "Petal Star",    icon: "★", color: "#ffd94d", blurb: "Fast & untouchable" },
   magnet: { name: "Magnet Ring",   icon: "◎", color: "#b04df0", blurb: "Pulls you toward 1st" },
+  petals: { name: "Triple Petals", icon: "✿", color: "#ff7d9c", blurb: "Three orbiting guards" },
+  thunder:{ name: "Thunder Drum",  icon: "⚡", color: "#ffd94d", blurb: "Shrinks every rival" },
 };
 
 // Weighted by race position: leaders get defence, trailers get comebacks.
@@ -14,7 +16,9 @@ export function rollItem(place, fieldSize, rng) {
   const t = fieldSize <= 1 ? 0 : (place - 1) / (fieldSize - 1);
   const table = [
     ["slick", 3.2 - 2.4 * t], ["bubble", 2.6 - 1.2 * t], ["pepper", 1.6 + 2.6 * t],
-    ["comet", 1.2 + 2.2 * t], ["star", 0.25 + 2.4 * t * t], ["magnet", 0.1 + 1.8 * t * t],
+    ["comet", 1.2 + 2.2 * t], ["petals", 0.9 + 1.5 * t],
+    ["star", 0.25 + 2.4 * t * t], ["magnet", 0.1 + 1.8 * t * t],
+    ["thunder", 0.03 + 1.15 * t * t * t],
   ];
   let sum = 0; for (const [, w] of table) sum += w;
   let r = rng() * sum;
@@ -54,6 +58,16 @@ export function useItem(state, kart) {
     state.hazards.push({ x: kart.x - Math.cos(kart.angle) * 34, y: kart.y - Math.sin(kart.angle) * 34,
                          owner: kart, life: 22, born: state.time });
   }
+  if (id === "petals") kart.petals = 3;
+  if (id === "thunder") {
+    for (const other of state.karts) {
+      if (other === kart || other.finished) continue;
+      if (other.shieldTime > 0) { other.shieldTime = 0; state.events.push({ type: "shieldpop", kart: other }); continue; }
+      if (other.starTime > 0) continue;
+      other.thunderTime = 4.5; other.speed *= 0.55;
+      state.events.push({ type: "thundered", kart: other });
+    }
+  }
   if (id === "comet") {
     const ahead = state.karts.filter((k) => k !== kart && !k.finished && k.totalProgress > kart.totalProgress)
       .sort((a, b) => a.totalProgress - b.totalProgress)[0] || null;
@@ -88,6 +102,18 @@ export function stepItems(state, dt, events) {
     for (const kart of state.karts) {
       if (Math.hypot(kart.x - pad.x, kart.y - pad.y) < 52 && kart.boostTime < 0.4) {
         kart.boostTime = 0.9; kart.boostPower = 1.38; events.push({ type: "pad", kart });
+      }
+    }
+  }
+  for (const kart of state.karts) {
+    if (kart.petals <= 0 || kart.petalCool > 0 || kart.finished) continue;
+    for (const other of state.karts) {
+      if (other === kart || other.finished || other.spinTime > 0) continue;
+      if (Math.hypot(other.x - kart.x, other.y - kart.y) < 54) {
+        const before = other.spinTime;
+        hitKart(other, events);
+        if (other.spinTime > before || other.shieldTime === 0) { kart.petals--; kart.petalCool = 0.8; }
+        break;
       }
     }
   }

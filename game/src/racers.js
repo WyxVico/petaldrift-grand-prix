@@ -1,4 +1,4 @@
-// racers.js — the eight original racers, kart physics, drift and boost feel.
+// racers.js — the twelve original racers, kart physics, drift and boost feel.
 
 export const RACERS = [
   { name: "You",    color: "#e63b4e", suit: "#ffd94d", skill: 1.00, aggression: 0.5 },
@@ -9,13 +9,28 @@ export const RACERS = [
   { name: "Oscar",  color: "#f2c418", suit: "#333333", skill: 0.955, aggression: 0.5 },
   { name: "Luna",   color: "#37e0c8", suit: "#123a36", skill: 0.97, aggression: 0.3 },
   { name: "Rocco",  color: "#8a93a6", suit: "#e63b4e", skill: 0.945, aggression: 0.8 },
+  { name: "Sable",  color: "#23263a", suit: "#37e0c8", skill: 0.98,  aggression: 0.85 },
+  { name: "Fern",   color: "#7ac74f", suit: "#fff3b0", skill: 0.96,  aggression: 0.35 },
+  { name: "Vesper", color: "#ff5d9e", suit: "#2b2f42", skill: 0.972, aggression: 0.65 },
+  { name: "Dune",   color: "#d9a05b", suit: "#5a3a1e", skill: 0.938, aggression: 0.55 },
+];
+
+// Cup points for places 1..12.
+export const POINTS = [25, 20, 16, 13, 11, 9, 7, 5, 4, 3, 2, 1];
+
+// Engine classes: top speed and AI strength scale with cc.
+export const CC_CLASSES = [
+  { cc: 50,  speed: 0.82, ai: 0.90, blurb: "Gentle" },
+  { cc: 100, speed: 1.00, ai: 1.00, blurb: "Classic" },
+  { cc: 150, speed: 1.14, ai: 1.06, blurb: "Turbo" },
 ];
 
 export function makeKart(racer, slot) {
   return {
     racer, slot, x: 0, y: 0, angle: 0, vx: 0, vy: 0, speed: 0,
     steerVis: 0, drift: 0, driftCharge: 0, boostTime: 0, boostPower: 0,
-    spinTime: 0, shieldTime: 0, starTime: 0, slowTime: 0,
+    spinTime: 0, shieldTime: 0, starTime: 0, slowTime: 0, thunderTime: 0,
+    petals: 0, petalCool: 0, speedScale: 1, placeDelta: 0, placeTimer: 0, markTimer: 0,
     lap: 1, progress: 0, totalProgress: 0, trackIndex: 0, lateral: 0,
     item: null, itemRoll: 0, finished: false, finishTime: 0, place: slot + 1,
     offroad: false, wheelSpin: 0, aiOffset: 0, aiWobble: Math.random() * 10,
@@ -28,8 +43,11 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // Arcade kart physics: velocity aligned partly to heading, drift widens the
 // slip angle and charges a mini-turbo, offroad and ice change the grip.
 export function stepKart(kart, input, dt, surface) {
-  const maxSpeed = (kart.starTime > 0 ? 560 : 470) * (surface.offroad ? 0.52 : 1) * (kart.slowTime > 0 ? 0.55 : 1);
-  const accel = 340;
+  const base = 470 * (kart.speedScale || 1);
+  const maxSpeed = (kart.starTime > 0 ? base * 1.19 : base) * (surface.offroad ? 0.52 : 1)
+    * (kart.slowTime > 0 ? 0.55 : 1) * (kart.thunderTime > 0 ? 0.62 : 1)
+    * (surface.lava ? 0.78 : 1) * (surface.sand ? 0.82 : 1);
+  const accel = 340 * (kart.speedScale || 1);
   if (kart.spinTime > 0) {
     kart.spinTime -= dt;
     kart.angle += dt * 11;
@@ -37,7 +55,7 @@ export function stepKart(kart, input, dt, surface) {
   } else {
     const steer = clamp(input.steer, -1, 1);
     kart.steerVis += (steer - kart.steerVis) * Math.min(1, dt * 10);
-    const speedFrac = clamp(Math.abs(kart.speed) / 470, 0, 1);
+    const speedFrac = clamp(Math.abs(kart.speed) / base, 0, 1);
     const turnRate = (1.55 + 1.15 * (1 - speedFrac)) * (input.drift && kart.speed > 240 ? 1.45 : 1);
     kart.angle += steer * turnRate * dt * (kart.speed < -5 ? -1 : 1) * clamp(Math.abs(kart.speed) / 90, 0, 1);
 
@@ -55,13 +73,16 @@ export function stepKart(kart, input, dt, surface) {
     let target = 0;
     if (input.throttle) target = maxSpeed;
     if (input.brake) target = kart.speed > 30 ? 0 : -150;
-    if (kart.boostTime > 0) { kart.boostTime -= dt; target = Math.max(target, 470 * kart.boostPower); }
+    if (kart.boostTime > 0) { kart.boostTime -= dt; target = Math.max(target, base * kart.boostPower); }
     const rate = target > kart.speed ? accel : 520;
     kart.speed += clamp(target - kart.speed, -rate * dt, rate * dt);
   }
   kart.shieldTime = Math.max(0, kart.shieldTime - dt);
   kart.starTime = Math.max(0, kart.starTime - dt);
   kart.slowTime = Math.max(0, kart.slowTime - dt);
+  kart.thunderTime = Math.max(0, kart.thunderTime - dt);
+  kart.petalCool = Math.max(0, kart.petalCool - dt);
+  kart.placeTimer = Math.max(0, kart.placeTimer - dt);
   kart.bumpCool = Math.max(0, kart.bumpCool - dt);
 
   const grip = surface.ice ? 2.2 : kart.drift !== 0 ? 4.2 : 8.5;
@@ -76,7 +97,7 @@ export function stepKart(kart, input, dt, surface) {
   kart.offroad = surface.offroad;
 }
 
-export function kartRadius() { return 21; }
+export function kartRadius() { return 22; }
 
 // Soft kart-to-kart bumps: exchange a little momentum, never a hard stop.
 export function collideKarts(a, b) {

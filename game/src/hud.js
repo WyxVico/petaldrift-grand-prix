@@ -1,6 +1,7 @@
 // hud.js — race HUD, title / track-select / results screens.
 
 import { ITEMS } from "./items.js";
+import { POINTS, CC_CLASSES } from "./racers.js";
 import { drawMinimap, drawKart } from "./render.js";
 
 export function fmtTime(sec) {
@@ -25,48 +26,90 @@ function text(ctx, str, x, y, size, color = "#fff", align = "left", weight = 800
 
 export function drawHud(ctx, state, w, h) {
   const player = state.karts[0];
-  // position + lap (top-left)
-  panel(ctx, 18, 16, 252, 104);
-  text(ctx, `${player.place}`, 44, 52, 52, "#ffd94d", "left", 900);
-  text(ctx, `/ ${state.karts.length}`, 92, 60, 24, "#cfd6ea");
-  text(ctx, `LAP ${Math.min(player.lap, state.track.def.laps)}/${state.track.def.laps}`, 44, 98, 25, "#ffffff", "left", 900);
-  text(ctx, state.track.def.name, 150, 98, 17, "#aeb8d4");
-  // race clock (top-center)
-  panel(ctx, w / 2 - 104, 16, 208, 52);
-  text(ctx, fmtTime(state.raceTime), w / 2, 43, 30, "#ffffff", "center", 900);
-  // item slot (top-right)
-  panel(ctx, w - 150, 16, 132, 104);
-  text(ctx, "ITEM  [Space]", w - 84, 36, 14, "#aeb8d4", "center");
+  const cc = CC_CLASSES[state.ccIndex || 1];
+  // position + lap + best lap (top-left)
+  panel(ctx, 18, 16, 264, 118);
+  text(ctx, `${player.place}`, 42, 50, 52, "#ffd94d", "left", 900);
+  text(ctx, `/ ${state.karts.length}`, 96, 58, 24, "#cfd6ea");
+  if (player.placeTimer > 0 && player.placeDelta !== 0) {
+    const up = player.placeDelta > 0;
+    text(ctx, `${up ? "▲" : "▼"} ${Math.abs(player.placeDelta)}`, 168, 52, 24,
+         up ? "#37c978" : "#ff5d73", "left", 900);
+  }
+  text(ctx, `LAP ${Math.min(player.lap, state.track.def.laps)}/${state.track.def.laps}`, 42, 96, 25, "#ffffff", "left", 900);
+  text(ctx, state.track.def.name, 146, 90, 16.5, "#aeb8d4");
+  text(ctx, `BEST ${fmtTime(state.bestLap)}`, 146, 112, 15, "#37e0c8", "left", 700);
+  // race clock + engine class (top-center)
+  panel(ctx, w / 2 - 138, 16, 276, 52);
+  text(ctx, fmtTime(state.raceTime), w / 2 - 34, 43, 30, "#ffffff", "center", 900);
+  ctx.fillStyle = "#e63b4e";
+  ctx.beginPath(); ctx.roundRect(w / 2 + 44, 27, 82, 30, 15); ctx.fill();
+  text(ctx, `${cc.cc}cc`, w / 2 + 85, 43, 19, "#ffffff", "center", 900);
+  // item slot with roulette ring (top-right)
+  panel(ctx, w - 158, 16, 140, 132);
+  text(ctx, "ITEM  [Space]", w - 88, 34, 14, "#aeb8d4", "center");
+  const ids = Object.keys(ITEMS);
+  const ringCx = w - 88, ringCy = 82;
+  ids.forEach((id, i) => {
+    const a = -Math.PI / 2 + i * Math.PI * 2 / ids.length;
+    const rx = ringCx + Math.cos(a) * 37, ry = ringCy + Math.sin(a) * 37;
+    const rolling = player.itemRoll > 0 &&
+      ids[Math.floor(state.time * 14) % ids.length] === id;
+    const held = player.item === id;
+    ctx.fillStyle = rolling || held ? ITEMS[id].color : "rgba(255,255,255,0.16)";
+    ctx.beginPath(); ctx.arc(rx, ry, rolling || held ? 8 : 5.4, 0, Math.PI * 2); ctx.fill();
+  });
   if (player.itemRoll > 0) {
-    const ids = Object.keys(ITEMS);
     const id = ids[Math.floor(state.time * 14) % ids.length];
-    text(ctx, ITEMS[id].icon, w - 84, 76, 42, ITEMS[id].color, "center", 900);
+    text(ctx, ITEMS[id].icon, ringCx, ringCy + 2, 40, ITEMS[id].color, "center", 900);
   } else if (player.item) {
-    text(ctx, ITEMS[player.item].icon, w - 84, 70, 44, ITEMS[player.item].color, "center", 900);
-    text(ctx, ITEMS[player.item].name, w - 84, 104, 14.5, "#ffffff", "center");
+    text(ctx, ITEMS[player.item].icon, ringCx, ringCy + 2, 42, ITEMS[player.item].color, "center", 900);
+    text(ctx, ITEMS[player.item].name, ringCx, 134, 14.5, "#ffffff", "center");
+  } else if (player.petals > 0) {
+    text(ctx, "✿", ringCx, ringCy + 2, 40, "#ff7d9c", "center", 900);
+    text(ctx, `Petals ×${player.petals}`, ringCx, 134, 14.5, "#ffffff", "center");
   } else {
-    text(ctx, "—", w - 84, 76, 36, "#5a6280", "center", 900);
+    text(ctx, "—", ringCx, ringCy + 2, 34, "#5a6280", "center", 900);
   }
   // speedometer (bottom-right)
   const kmh = Math.round(Math.abs(player.speed) * 0.36);
-  panel(ctx, w - 196, h - 96, 178, 78);
-  text(ctx, `${kmh}`, w - 150, h - 60, 44, player.boostTime > 0 ? "#37e0c8" : "#ffffff", "right", 900);
-  text(ctx, "km/h", w - 92, h - 50, 18, "#aeb8d4");
-  if (player.driftCharge > 0.1) {
-    ctx.fillStyle = "rgba(255,255,255,0.25)";
-    ctx.beginPath(); ctx.roundRect(w - 182, h - 30, 150, 9, 5); ctx.fill();
+  panel(ctx, w - 196, h - 104, 178, 86);
+  text(ctx, `${kmh}`, w - 150, h - 68, 44, player.boostTime > 0 ? "#37e0c8" : "#ffffff", "right", 900);
+  text(ctx, "km/h", w - 92, h - 58, 18, "#aeb8d4");
+  text(ctx, "DRIFT", w - 182, h - 36, 11, "#aeb8d4", "left", 700);
+  ctx.fillStyle = "rgba(255,255,255,0.25)";
+  ctx.beginPath(); ctx.roundRect(w - 140, h - 40, 108, 9, 5); ctx.fill();
+  if (player.driftCharge > 0.05) {
     ctx.fillStyle = player.driftCharge > 1.15 ? "#ff9f1c" : "#37e0c8";
-    ctx.beginPath(); ctx.roundRect(w - 182, h - 30, 150 * Math.min(1, player.driftCharge / 1.6), 9, 5); ctx.fill();
+    ctx.beginPath();
+    ctx.roundRect(w - 140, h - 40, 108 * Math.min(1, player.driftCharge / 1.6), 9, 5);
+    ctx.fill();
   }
-  // live standings (left)
-  panel(ctx, 18, 134, 196, 26 + state.karts.length * 27, 0.5);
+  // live standings with gaps + position arrows (left)
   const order = [...state.karts].sort((a, b) => a.place - b.place);
+  const leader = order[0];
+  panel(ctx, 18, 146, 256, 34 + order.length * 24, 0.5);
+  text(ctx, "STANDINGS", 34, 163, 13, "#aeb8d4", "left", 900);
+  text(ctx, "GAP", 258, 163, 13, "#aeb8d4", "right", 900);
   order.forEach((kart, i) => {
-    const y = 152 + i * 27;
+    const y = 188 + i * 24;
+    if (kart === player) {
+      ctx.fillStyle = "rgba(255,217,77,0.16)";
+      ctx.beginPath(); ctx.roundRect(24, y - 11, 244, 22, 7); ctx.fill();
+    }
     ctx.fillStyle = kart.racer.color;
     ctx.beginPath(); ctx.arc(40, y, 8, 0, Math.PI * 2); ctx.fill();
     text(ctx, `${i + 1}. ${kart.racer.name}`, 56, y, 16.5, kart === player ? "#ffd94d" : "#e8ecf8");
-    if (kart.finished) text(ctx, "🏁", 196, y, 15, "#fff", "right");
+    if (kart.placeTimer > 0 && kart.placeDelta !== 0) {
+      const up = kart.placeDelta > 0;
+      text(ctx, up ? "▲" : "▼", 168, y, 14, up ? "#37c978" : "#ff5d73", "center", 900);
+    }
+    if (kart.finished) text(ctx, "🏁", 258, y, 15, "#fff", "right");
+    else if (i === 0) text(ctx, "LEADER", 258, y, 12.5, "#ffd94d", "right", 900);
+    else {
+      const gapSec = Math.max(0, (leader.totalProgress - kart.totalProgress) * state.track.length / 470);
+      text(ctx, `+${gapSec.toFixed(1)}s`, 258, y, 14.5, "#cfd6ea", "right", 700);
+    }
   });
   drawMinimap(ctx, state, 26, h - 196, 168);
   if (player.wrongWay && state.phase === "race") {
@@ -83,7 +126,6 @@ export function drawTitle(ctx, state, w, h) {
   const g = ctx.createLinearGradient(0, 0, 0, h);
   g.addColorStop(0, "#2b3a6e"); g.addColorStop(0.55, "#7fb2e5"); g.addColorStop(1, "#79b657");
   ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-  // sun + hills + petals
   ctx.fillStyle = "#ffd94d"; ctx.beginPath(); ctx.arc(w - 190, 130, 62, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = "rgba(255,255,255,0.9)";
   for (const [cx, cy, s] of [[220, 110, 1], [520, 76, 0.8], [900, 150, 1.1]]) {
@@ -96,7 +138,6 @@ export function drawTitle(ctx, state, w, h) {
   ctx.beginPath(); ctx.ellipse(180, h + 60, 520, 210, 0, Math.PI, Math.PI * 2); ctx.fill();
   ctx.fillStyle = "#6cab4e";
   ctx.beginPath(); ctx.ellipse(w - 140, h + 80, 560, 230, 0, Math.PI, Math.PI * 2); ctx.fill();
-  // road ribbon
   ctx.strokeStyle = "#4c4f57"; ctx.lineWidth = 118; ctx.lineCap = "round";
   ctx.beginPath(); ctx.moveTo(-40, h - 92);
   ctx.bezierCurveTo(w * 0.3, h - 210, w * 0.62, h - 10, w + 40, h - 150); ctx.stroke();
@@ -110,116 +151,210 @@ export function drawTitle(ctx, state, w, h) {
     ctx.fillStyle = "rgba(255,183,213,0.85)";
     ctx.beginPath(); ctx.ellipse(px, py, 6, 3.6, i, 0, Math.PI * 2); ctx.fill();
   }
-  text(ctx, "PETALDRIFT", w / 2, 168, 96, "#ffffff", "center", 900);
-  text(ctx, "GRAND PRIX", w / 2, 248, 64, "#ffd94d", "center", 900);
-  text(ctx, "4 tracks · 8 racers · 6 items · drift boosts · cup championship", w / 2, 306, 24, "#eaf2ff", "center", 700);
-  // hero karts
-  const demo = state.karts.slice(0, 4);
+  text(ctx, "PETALDRIFT", w / 2, 158, 96, "#ffffff", "center", 900);
+  text(ctx, "GRAND PRIX", w / 2, 238, 64, "#ffd94d", "center", 900);
+  text(ctx, "6 tracks · 12 racers · 8 items · 50/100/150cc · cup championship", w / 2, 296, 25, "#eaf2ff", "center", 700);
+  const demo = state.karts.slice(0, 6);
   demo.forEach((kart, i) => {
-    const x = w / 2 - 270 + i * 180, y = h - 118 + Math.sin(state.time * 6 + i * 1.7) * 4;
+    const x = w / 2 - 450 + i * 180, y = h - 118 + Math.sin(state.time * 6 + i * 1.7) * 4;
     drawKart(ctx, { ...kart, angle: -0.12 + Math.sin(state.time * 2 + i) * 0.05, boostTime: i === 0 ? 1 : 0, shieldTime: 0, steerVis: 0.3 },
-             x, y, 1.9, state.time, i === 0);
+             x, y, 1.65, state.time, i === 0);
   });
   const pulse = 1 + Math.sin(state.time * 4) * 0.03;
-  ctx.save(); ctx.translate(w / 2, 392); ctx.scale(pulse, pulse);
+  ctx.save(); ctx.translate(w / 2, 382); ctx.scale(pulse, pulse);
   ctx.fillStyle = "#e63b4e"; ctx.beginPath(); ctx.roundRect(-210, -36, 420, 72, 36); ctx.fill();
   ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 3.5; ctx.stroke();
   text(ctx, "▶  START CUP  (Enter)", 0, 2, 31, "#ffffff", "center", 900);
   ctx.restore();
-  text(ctx, "↑/W drive · ←→/AD steer · ↓/S brake · Shift drift · Space item · click works too", w / 2, 462, 19, "#22304f", "center", 700);
-  if (state.bestCup) text(ctx, `Best cup points: ${state.bestCup}`, w / 2, 498, 18, "#22304f", "center", 700);
+  text(ctx, "↑/W drive · ←→/AD steer · ↓/S brake · Shift drift · Space item · click works too", w / 2, 452, 19, "#22304f", "center", 700);
+  if (state.bestCup) text(ctx, `Best cup points: ${state.bestCup}`, w / 2, 488, 18, "#22304f", "center", 700);
+}
+
+// Shared select-screen geometry so mouse hit-testing matches the drawing.
+export const SELECT = {
+  cardX: [32, 440, 848], cardY: [168, 358], cardW: 392, cardH: 176,
+  ccY: 116, ccW: 168, ccH: 40, ccGap: 18,
+};
+export function selectHit(x, y, w) {
+  const ccTotal = SELECT.ccW * 3 + SELECT.ccGap * 2;
+  const ccX0 = w / 2 - ccTotal / 2;
+  if (y >= SELECT.ccY && y <= SELECT.ccY + SELECT.ccH) {
+    for (let i = 0; i < 3; i++) {
+      const px = ccX0 + i * (SELECT.ccW + SELECT.ccGap);
+      if (x >= px && x <= px + SELECT.ccW) return { type: "cc", index: i };
+    }
+  }
+  for (let row = 0; row < 2; row++) {
+    for (let col = 0; col < 3; col++) {
+      const cx = SELECT.cardX[col], cy = SELECT.cardY[row];
+      if (x >= cx && x <= cx + SELECT.cardW && y >= cy && y <= cy + SELECT.cardH) {
+        return { type: "track", index: row * 3 + col };
+      }
+    }
+  }
+  return null;
+}
+
+function wrapText(ctx, str, x, y, maxW, size, color, lineH) {
+  ctx.font = `600 ${size}px Trebuchet MS, sans-serif`;
+  const words = str.split(" ");
+  const lines = [];
+  let line = "";
+  for (const word of words) {
+    const trial = line ? `${line} ${word}` : word;
+    if (ctx.measureText(trial).width > maxW && line) { lines.push(line); line = word; }
+    else line = trial;
+  }
+  if (line) lines.push(line);
+  lines.slice(0, 2).forEach((l, i) => text(ctx, l, x, y + i * lineH, size, color, "left", 600));
+  return Math.min(2, lines.length);
 }
 
 export function drawTrackSelect(ctx, state, w, h, tracks) {
-  ctx.fillStyle = "#1b2138"; ctx.fillRect(0, 0, w, h);
-  text(ctx, state.cupMode ? `CUP RACE ${state.cupRace + 1} OF 4` : "CHOOSE YOUR TRACK", w / 2, 74, 46, "#ffd94d", "center", 900);
-  text(ctx, "← → pick · Enter race · 3 laps · 8 racers · items on", w / 2, 118, 20, "#aeb8d4", "center", 600);
+  const bg = ctx.createLinearGradient(0, 0, 0, h);
+  bg.addColorStop(0, "#232a4a"); bg.addColorStop(1, "#141830");
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+  text(ctx, state.cupMode ? `CUP RACE ${state.cupRace + 1} OF ${tracks.length}` : "CHOOSE YOUR TRACK",
+       w / 2, 52, 44, "#ffd94d", "center", 900);
+  text(ctx, "← → pick track · ↑ ↓ engine class · Enter race · 3 laps · 12 racers · 8 items",
+       w / 2, 88, 19, "#aeb8d4", "center", 600);
+  // engine class pills
+  const ccTotal = SELECT.ccW * 3 + SELECT.ccGap * 2;
+  const ccX0 = w / 2 - ccTotal / 2;
+  CC_CLASSES.forEach((cc, i) => {
+    const x = ccX0 + i * (SELECT.ccW + SELECT.ccGap), y = SELECT.ccY;
+    const sel = i === (state.ccIndex || 1);
+    ctx.fillStyle = sel ? "#e63b4e" : "#2c3560";
+    ctx.beginPath(); ctx.roundRect(x, y, SELECT.ccW, SELECT.ccH, 20); ctx.fill();
+    ctx.strokeStyle = sel ? "#ffd94d" : "rgba(255,255,255,0.25)";
+    ctx.lineWidth = sel ? 3.4 : 1.8; ctx.stroke();
+    text(ctx, `${cc.cc}cc · ${cc.blurb}`, x + SELECT.ccW / 2, y + SELECT.ccH / 2 + 1,
+         19, "#ffffff", "center", 900);
+  });
   tracks.forEach((def, i) => {
-    const x = 70 + i * 300, y = 168, cw = 272, ch = 430;
+    const x = SELECT.cardX[i % 3], y = SELECT.cardY[Math.floor(i / 3)];
+    const cw = SELECT.cardW, ch = SELECT.cardH;
     const sel = i === state.selectedTrack;
-    ctx.fillStyle = sel ? "#2c3560" : "#232a4a";
-    ctx.beginPath(); ctx.roundRect(x, y, cw, ch, 20); ctx.fill();
+    ctx.fillStyle = sel ? "#2e3870" : "#232a4a";
+    ctx.beginPath(); ctx.roundRect(x, y, cw, ch, 18); ctx.fill();
     ctx.strokeStyle = sel ? "#ffd94d" : "rgba(255,255,255,0.18)";
     ctx.lineWidth = sel ? 5 : 2; ctx.stroke();
     // mini track outline
     const pts = def.points;
     let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
-    for (const p of pts) { minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]); minY = Math.min(minY, p[1]); maxY = Math.max(maxY, p[1]); }
-    const sc = 200 / Math.max(maxX - minX, maxY - minY);
+    for (const p of pts) {
+      minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]);
+      minY = Math.min(minY, p[1]); maxY = Math.max(maxY, p[1]);
+    }
+    const sc = 132 / Math.max(maxX - minX, maxY - minY);
     ctx.fillStyle = def.theme.ground;
-    ctx.beginPath(); ctx.roundRect(x + 16, y + 16, cw - 32, 236, 14); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(x + 14, y + 14, 152, ch - 28, 13); ctx.fill();
     ctx.beginPath();
     pts.forEach((p, j) => {
-      const px = x + cw / 2 + (p[0] - (minX + maxX) / 2) * sc;
-      const py = y + 134 + (p[1] - (minY + maxY) / 2) * sc;
+      const px = x + 90 + (p[0] - (minX + maxX) / 2) * sc;
+      const py = y + ch / 2 + (p[1] - (minY + maxY) / 2) * sc;
       if (j === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
     });
     ctx.closePath(); ctx.lineJoin = "round";
-    ctx.lineWidth = 17; ctx.strokeStyle = "#ffffff"; ctx.stroke();
-    ctx.lineWidth = 12; ctx.strokeStyle = def.theme.road; ctx.stroke();
-    text(ctx, def.name, x + cw / 2, y + 292, 27, "#ffffff", "center", 900);
-    text(ctx, def.sub, x + cw / 2, y + 326, 15.5, "#aeb8d4", "center", 600);
-    text(ctx, `${def.laps} laps · ${def.itemRows.length * 3} item boxes${def.shortcut ? " · shortcut!" : ""}`,
-         x + cw / 2, y + 360, 16, def.theme.accent, "center", 700);
-    if (sel) text(ctx, "▶ ENTER TO RACE", x + cw / 2, y + 400, 18, "#ffd94d", "center", 900);
+    ctx.lineWidth = 15; ctx.strokeStyle = "#ffffff"; ctx.stroke();
+    ctx.lineWidth = 10.5; ctx.strokeStyle = def.theme.road; ctx.stroke();
+    ctx.fillStyle = "#ffd94d";
+    ctx.beginPath();
+    ctx.arc(x + 90 + (pts[0][0] - (minX + maxX) / 2) * sc,
+            y + ch / 2 + (pts[0][1] - (minY + maxY) / 2) * sc, 4.6, 0, Math.PI * 2);
+    ctx.fill();
+    const tx = x + 182;
+    let titleSize = 24.5;
+    ctx.font = `900 ${titleSize}px Trebuchet MS, sans-serif`;
+    while (ctx.measureText(`${i + 1}. ${def.name}`).width > cw - 196 && titleSize > 17) {
+      titleSize -= 1;
+      ctx.font = `900 ${titleSize}px Trebuchet MS, sans-serif`;
+    }
+    text(ctx, `${i + 1}. ${def.name}`, tx, y + 32, titleSize, "#ffffff", "left", 900);
+    wrapText(ctx, def.sub, tx, y + 60, cw - 198, 15, "#aeb8d4", 19);
+    text(ctx, `${def.laps} laps · ${def.itemRows.length * 3} item boxes`,
+         tx, y + 104, 15.5, "#e8ecf8", "left", 700);
+    const tag = [def.shortcut ? "shortcut!" : null,
+                 def.id === "snowcap" ? "ice patches!" : def.id === "volcano" ? "lava cracks!"
+                 : def.id === "coral" ? "wet sand!" : null].filter(Boolean).join(" · ")
+                || "clean racing line";
+    text(ctx, tag, tx, y + 126, 15.5, def.theme.accent, "left", 700);
+    if (sel) {
+      ctx.fillStyle = "#ffd94d";
+      ctx.beginPath(); ctx.roundRect(tx, y + ch - 38, 168, 28, 14); ctx.fill();
+      text(ctx, "▶ ENTER TO RACE", tx + 84, y + ch - 23, 15, "#20222b", "center", 900);
+    }
   });
   if (state.cupMode && state.cupPoints.some((p) => p > 0)) {
-    const order = state.karts.map((k, i) => [k.racer.name, state.cupPoints[i], k.racer.color])
-      .sort((a, b) => b[1] - a[1]);
-    text(ctx, "Cup standings:  " + order.map(([n, p]) => `${n} ${p}`).join("   ·   "), w / 2, h - 62, 19, "#e8ecf8", "center", 700);
+    const order = state.karts.map((k, i) => ({ name: k.racer.name, pts: state.cupPoints[i], color: k.racer.color }))
+      .sort((a, b) => b.pts - a.pts);
+    panel(ctx, 32, 552, w - 64, 116, 0.55);
+    text(ctx, "CUP STANDINGS", 56, 578, 15, "#ffd94d", "left", 900);
+    // two rows of six, compact chips
+    order.forEach((e, i) => {
+      const col = i % 6, row = Math.floor(i / 6);
+      const x = 56 + col * 196, y = 608 + row * 32;
+      ctx.fillStyle = e.color;
+      ctx.beginPath(); ctx.arc(x + 8, y, 8, 0, Math.PI * 2); ctx.fill();
+      text(ctx, `${i + 1}. ${e.name} ${e.pts}`, x + 24, y, 16.5,
+           e.name === "You" ? "#ffd94d" : "#e8ecf8", "left", 700);
+    });
   }
+  text(ctx, "Win the cup: points for every place, champion after all 6 tracks",
+       w / 2, h - 34, 17, "#8a93b8", "center", 600);
 }
 
-const POINTS = [15, 12, 10, 8, 6, 4, 2, 1];
-
 export function drawResults(ctx, state, w, h) {
-  ctx.fillStyle = "rgba(16,19,31,0.72)"; ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = "rgba(16,19,31,0.74)"; ctx.fillRect(0, 0, w, h);
   const order = [...state.karts].sort((a, b) => a.place - b.place);
   const player = state.karts[0];
-  text(ctx, player.place === 1 ? "🏆 YOU WIN!" : `FINISHED ${player.place}${["st","nd","rd"][player.place - 1] || "th"}`,
-       w / 2, 92, 58, "#ffd94d", "center", 900);
-  text(ctx, `${state.track.def.name} · ${fmtTime(player.finishTime || state.raceTime)} · best lap ${fmtTime(state.bestLap)}`,
-       w / 2, 142, 22, "#cfd6ea", "center", 700);
-  // podium
+  text(ctx, player.place === 1 ? "🏆 YOU WIN!" : `FINISHED ${player.place}${["st", "nd", "rd"][player.place - 1] || "th"}`,
+       w / 2, 76, 54, "#ffd94d", "center", 900);
+  text(ctx, `${state.track.def.name} · ${CC_CLASSES[state.ccIndex || 1].cc}cc · ${fmtTime(player.finishTime || state.raceTime)} · best lap ${fmtTime(state.bestLap)}`,
+       w / 2, 122, 21, "#cfd6ea", "center", 700);
   const podium = [order[1], order[0], order[2]].filter(Boolean);
-  const heights = [86, 128, 64], xs = [w / 2 - 190, w / 2, w / 2 + 190];
+  const heights = [80, 120, 58], xs = [w / 2 - 190, w / 2, w / 2 + 190];
   podium.forEach((kart, i) => {
-    const baseY = 430, ph = heights[i];
+    const baseY = 404, ph = heights[i];
     ctx.fillStyle = ["#c0c6d4", "#ffd94d", "#e09a5a"][i];
     ctx.beginPath(); ctx.roundRect(xs[i] - 78, baseY - ph, 156, ph, 10); ctx.fill();
-    text(ctx, ["2", "1", "3"][i], xs[i], baseY - ph / 2, 44, "#20222b", "center", 900);
-    drawKart(ctx, { ...kart, angle: -Math.PI / 2, boostTime: 0, shieldTime: 0, steerVis: 0 },
-             xs[i], baseY - ph - 44, 1.55, state.time, kart === player);
+    text(ctx, ["2", "1", "3"][i], xs[i], baseY - ph / 2, 42, "#20222b", "center", 900);
+    drawKart(ctx, { ...kart, angle: -Math.PI / 2, boostTime: 0, shieldTime: 0, steerVis: 0, petals: 0, thunderTime: 0 },
+             xs[i], baseY - ph - 46, 1.5, state.time, kart === player);
   });
-  panel(ctx, w / 2 - 330, 452, 660, 252, 0.78);
+  panel(ctx, w / 2 - 400, 428, 800, 228, 0.8);
   order.forEach((kart, i) => {
-    const y = 484 + i * 27;
+    const col = Math.floor(i / 6), row = i % 6;
+    const x = w / 2 - 368 + col * 400, y = 462 + row * 32;
     ctx.fillStyle = kart.racer.color;
-    ctx.beginPath(); ctx.arc(w / 2 - 286, y, 9, 0, Math.PI * 2); ctx.fill();
-    text(ctx, `${i + 1}. ${kart.racer.name}`, w / 2 - 264, y, 19, kart === player ? "#ffd94d" : "#e8ecf8");
-    text(ctx, kart.finished ? fmtTime(kart.finishTime) : "DNF", w / 2 + 120, y, 18, "#aeb8d4", "right");
-    text(ctx, `+${POINTS[i]} pts`, w / 2 + 286, y, 18, "#37e0c8", "right", 900);
+    ctx.beginPath(); ctx.arc(x + 10, y, 9, 0, Math.PI * 2); ctx.fill();
+    text(ctx, `${i + 1}. ${kart.racer.name}`, x + 30, y, 19, kart === player ? "#ffd94d" : "#e8ecf8");
+    text(ctx, kart.finished ? fmtTime(kart.finishTime) : "DNF", x + 252, y, 17.5, "#aeb8d4", "right");
+    text(ctx, `+${POINTS[i]} pts`, x + 356, y, 17.5, "#37e0c8", "right", 900);
   });
-  text(ctx, state.cupRace < 3 ? "Enter — next cup race" : "Enter — cup results & title",
-       w / 2, h - 44, 23, "#ffffff", "center", 900);
+  text(ctx, state.cupRace < 5 ? "Enter — next cup race" : "Enter — cup results & title",
+       w / 2, h - 52, 23, "#ffffff", "center", 900);
 }
 
 export function drawCupFinal(ctx, state, w, h) {
-  ctx.fillStyle = "#1b2138"; ctx.fillRect(0, 0, w, h);
+  const bg = ctx.createLinearGradient(0, 0, 0, h);
+  bg.addColorStop(0, "#2b3a6e"); bg.addColorStop(1, "#141830");
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
   const order = state.karts.map((k, i) => ({ kart: k, pts: state.cupPoints[i] }))
     .sort((a, b) => b.pts - a.pts);
   const champ = order[0];
-  text(ctx, "🏆 PETALDRIFT CUP CHAMPION", w / 2, 110, 46, "#ffd94d", "center", 900);
-  drawKart(ctx, { ...champ.kart, angle: -Math.PI / 2, boostTime: 1, shieldTime: 0, steerVis: 0.4 },
-           w / 2, 262, 2.6, state.time, champ.kart === state.karts[0]);
-  text(ctx, champ.kart.racer.name, w / 2, 356, 44, "#ffffff", "center", 900);
-  panel(ctx, w / 2 - 300, 398, 600, 252, 0.7);
+  text(ctx, "🏆 PETALDRIFT CUP CHAMPION", w / 2, 92, 46, "#ffd94d", "center", 900);
+  drawKart(ctx, { ...champ.kart, angle: -Math.PI / 2, boostTime: 1, shieldTime: 0, steerVis: 0.4, petals: 3, thunderTime: 0 },
+           w / 2, 226, 2.4, state.time, champ.kart === state.karts[0]);
+  text(ctx, champ.kart.racer.name, w / 2, 318, 42, "#ffffff", "center", 900);
+  panel(ctx, w / 2 - 400, 356, 800, 228, 0.72);
   order.forEach(({ kart, pts }, i) => {
-    const y = 430 + i * 27;
+    const col = Math.floor(i / 6), row = i % 6;
+    const x = w / 2 - 368 + col * 400, y = 390 + row * 32;
     ctx.fillStyle = kart.racer.color;
-    ctx.beginPath(); ctx.arc(w / 2 - 256, y, 9, 0, Math.PI * 2); ctx.fill();
-    text(ctx, `${i + 1}. ${kart.racer.name}`, w / 2 - 234, y, 19, kart === state.karts[0] ? "#ffd94d" : "#e8ecf8");
-    text(ctx, `${pts} pts`, w / 2 + 256, y, 19, "#37e0c8", "right", 900);
+    ctx.beginPath(); ctx.arc(x + 10, y, 9, 0, Math.PI * 2); ctx.fill();
+    text(ctx, `${i + 1}. ${kart.racer.name}`, x + 30, y, 19, kart === state.karts[0] ? "#ffd94d" : "#e8ecf8");
+    text(ctx, `${pts} pts`, x + 356, y, 18, "#37e0c8", "right", 900);
   });
-  text(ctx, "Enter — back to title", w / 2, h - 52, 23, "#ffffff", "center", 900);
+  text(ctx, "Enter — back to title", w / 2, h - 64, 23, "#ffffff", "center", 900);
 }

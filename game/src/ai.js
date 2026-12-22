@@ -30,7 +30,7 @@ export function aiInput(state, kart, dt) {
   const here = track.tangents[kart.trackIndex];
   const curve = Math.abs(angleDiff(Math.atan2(far[1], far[0]), Math.atan2(here[1], here[0])));
   const brave = 0.82 + kart.racer.skill * 0.3;
-  const cornerSpeed = 470 * clamp(1.25 - curve * brave, 0.42, 1);
+  const cornerSpeed = 470 * (state.ccScale || 1) * clamp(1.25 - curve * brave, 0.42, 1);
 
   // gentle rubber-banding keeps the pack honest without feeling scripted
   const player = state.karts[0];
@@ -40,12 +40,12 @@ export function aiInput(state, kart, dt) {
   const input = { steer, throttle: true, brake: false, drift: false };
   if (kart.speed > cornerSpeed * rubber && Math.abs(diff) > 0.35) { input.throttle = false; input.brake = kart.speed > cornerSpeed * 1.18; }
   if (Math.abs(diff) > 0.55 && kart.speed > 300 && kart.racer.aggression > 0.45) input.drift = true;
-  kart.aiSpeedScale = kart.racer.skill * rubber;
+  kart.aiSpeedScale = kart.racer.skill * rubber * (state.aiScale || 1);
 
   if (kart.item && state.phase === "race") {
     kart.aiItemTimer = (kart.aiItemTimer || 0) - dt;
     if (kart.aiItemTimer <= 0) {
-      const use = kart.item !== "comet" || kart.place > 1;
+      const use = (kart.item !== "comet" || kart.place > 1) && (kart.item !== "thunder" || kart.place > 2);
       if (use && state.rng() < 0.75) { useItem(state, kart); state.events.push({ type: "aiitem", kart }); }
       kart.aiItemTimer = 1.2 + state.rng() * 2.4;
     }

@@ -50,4 +50,6 @@ export const sfx = {
   lap: () => { tone(784, 0.14, "triangle", 0.11); tone(1046, 0.2, "triangle", 0.11, null, 0.12); },
   finish: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.34, "triangle", 0.12, null, i * 0.16)),
   click: () => tone(700, 0.06, "triangle", 0.07),
+  thunder: () => { tone(160, 0.5, "square", 0.14, 45); tone(90, 0.7, "sawtooth", 0.1, 38, 0.05); },
+  petal: () => { tone(880, 0.12, "sine", 0.1); tone(1174, 0.16, "sine", 0.1, null, 0.09); },
 };
