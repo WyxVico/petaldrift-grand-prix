@@ -68,7 +68,8 @@ export function buildScenery(track) {
     rx: 130 + rng() * 190, ry: 46 + rng() * 60,
   }));
   const landmarkKind = { meadow: "windmill", harbor: "lighthouse", canyon: "crystal",
-                         snowcap: "lodge", volcano: "volcano", coral: "pier" }[track.def.id];
+                         snowcap: "lodge", volcano: "volcano", coral: "pier",
+                         aurora: "observatory", sakura: "shrine" }[track.def.id];
   return { items, stands, banners, clouds, landmark: { kind: landmarkKind, x: -40, y: -30 } };
 }
 
@@ -332,6 +333,63 @@ function drawLandmark(ctx, lm, cam, w, h, time) {
               (-112 - s * 26 - (time * 11 + s * 17) % 22) * z, (15 + s * 7) * z, 0, TAU);
       ctx.fill();
     }
+  } else if (lm.kind === "observatory") {
+    // Aurora observatory: snow dome, telescope, glowing aurora ribbons overhead.
+    for (let band = 0; band < 3; band++) {
+      ctx.globalAlpha = 0.20 - band * 0.045;
+      ctx.strokeStyle = ["#37e0c8", "#7fd4ff", "#b04df0"][band];
+      ctx.lineWidth = (26 - band * 6) * z; ctx.lineCap = "round";
+      ctx.beginPath();
+      for (let px = -230; px <= 230; px += 23) {
+        const py = -190 - band * 34 + Math.sin(px * 0.016 + time * 0.7 + band * 1.4) * 26;
+        if (px === -230) ctx.moveTo(px * z, py * z); else ctx.lineTo(px * z, py * z);
+      }
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = "#dfeaf5";
+    ctx.beginPath(); ctx.arc(0, 62 * z, 86 * z, Math.PI, 0); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#2e4a6e"; ctx.fillRect(-86 * z, 58 * z, 172 * z, 14 * z);
+    ctx.fillStyle = "#ffd94d";
+    for (const wx of [-48, 0, 48]) ctx.fillRect((wx - 11) * z, 22 * z, 22 * z, 24 * z);
+    ctx.save(); ctx.translate(26 * z, -34 * z); ctx.rotate(-0.62);
+    ctx.fillStyle = "#f4ead2"; ctx.fillRect(-13 * z, -86 * z, 26 * z, 92 * z);
+    ctx.fillStyle = "#37e0c8"; ctx.fillRect(-16 * z, -96 * z, 32 * z, 14 * z);
+    ctx.restore();
+    ctx.fillStyle = "#ffffff";
+    for (let sIdx = 0; sIdx < 14; sIdx++) {
+      const tw = 0.45 + 0.55 * Math.abs(Math.sin(time * 2 + sIdx * 1.9));
+      ctx.globalAlpha = tw;
+      ctx.beginPath();
+      ctx.arc((Math.sin(sIdx * 37.7) * 210) * z, (-120 - (sIdx % 5) * 34) * z, 2.6 * z, 0, TAU);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  } else if (lm.kind === "shrine") {
+    // Sakura shrine: vermilion torii, pagoda roof, stone lanterns, petal drift.
+    ctx.fillStyle = "#f7ead9"; ctx.fillRect(-74 * z, -2 * z, 148 * z, 68 * z);
+    ctx.fillStyle = "#5a4632";
+    for (const px of [-58, -20, 20, 58]) ctx.fillRect((px - 5) * z, -2 * z, 10 * z, 68 * z);
+    ctx.fillStyle = "#e63b4e"; ctx.fillRect(-16 * z, 16 * z, 32 * z, 50 * z);
+    ctx.fillStyle = "#2b2f42";
+    ctx.beginPath(); ctx.moveTo(-102 * z, 0); ctx.quadraticCurveTo(0, -34 * z, 102 * z, 0);
+    ctx.lineTo(78 * z, -20 * z); ctx.quadraticCurveTo(0, -46 * z, -78 * z, -20 * z); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-66 * z, -44 * z); ctx.quadraticCurveTo(0, -70 * z, 66 * z, -44 * z);
+    ctx.lineTo(46 * z, -60 * z); ctx.quadraticCurveTo(0, -80 * z, -46 * z, -60 * z); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#ffd94d"; ctx.fillRect(-4 * z, -104 * z, 8 * z, 26 * z);
+    ctx.beginPath(); ctx.arc(0, -110 * z, 8 * z, 0, TAU); ctx.fill();
+    // torii gate in front
+    ctx.fillStyle = "#d63a2f";
+    ctx.fillRect(-118 * z, 6 * z, 13 * z, 74 * z); ctx.fillRect(105 * z, 6 * z, 13 * z, 74 * z);
+    ctx.beginPath(); ctx.moveTo(-142 * z, -8 * z); ctx.quadraticCurveTo(0, -30 * z, 142 * z, -8 * z);
+    ctx.lineTo(142 * z, 6 * z); ctx.quadraticCurveTo(0, -14 * z, -142 * z, 6 * z); ctx.closePath(); ctx.fill();
+    ctx.fillRect(-118 * z, 26 * z, 236 * z, 10 * z);
+    for (let i = 0; i < 26; i++) {
+      const px = ((i * 61 + time * 34) % 300) - 150;
+      const py = -90 + ((i * 43 + time * 22) % 170);
+      ctx.fillStyle = "rgba(255,183,213,0.9)";
+      ctx.beginPath(); ctx.ellipse(px * z, py * z, 6 * z, 3.6 * z, i + time, 0, TAU); ctx.fill();
+    }
   } else { // pier + beach hut
     ctx.fillStyle = "#b07a45";
     for (let p = 0; p < 7; p++) ctx.fillRect((-120 + p * 34) * z, 30 * z, 30 * z, 16 * z);
@@ -571,6 +629,83 @@ function drawScenery(ctx, scenery, cam, w, h, time) {
         ctx.closePath(); ctx.fill();
         break;
       }
+      case "iceCrystal": {
+        for (const [ox, hh, col] of [[-13, 44, "#7fd4ff"], [2, 62, "#bfe9ff"], [15, 36, "#37e0c8"]]) {
+          ctx.fillStyle = col; ctx.globalAlpha = 0.9;
+          ctx.beginPath();
+          ctx.moveTo((sx + (ox - 10) * z), sy + 10 * z);
+          ctx.lineTo(sx + ox * z, sy + (10 - hh) * z);
+          ctx.lineTo(sx + (ox + 10) * z, sy + 10 * z);
+          ctx.closePath(); ctx.fill();
+          ctx.globalAlpha = 0.55; ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.moveTo(sx + ox * z, sy + (10 - hh) * z);
+          ctx.lineTo(sx + (ox + 10) * z, sy + 10 * z);
+          ctx.lineTo(sx + ox * z, sy + 10 * z);
+          ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
+        }
+        break;
+      }
+      case "igloo": {
+        ctx.fillStyle = "#eef6fd";
+        ctx.beginPath(); ctx.arc(sx, sy + 12 * z, 30 * z, Math.PI, 0); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = "rgba(140,180,220,0.8)"; ctx.lineWidth = 2 * z;
+        for (const rr of [22, 14]) {
+          ctx.beginPath(); ctx.arc(sx, sy + 12 * z, rr * z, Math.PI, 0); ctx.stroke();
+        }
+        ctx.fillStyle = "#7fb2d9";
+        ctx.beginPath(); ctx.arc(sx + 4 * z, sy + 12 * z, 9 * z, Math.PI, 0); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "#ffd94d";
+        ctx.beginPath(); ctx.arc(sx + 4 * z, sy + 6 * z, 3.4 * z, 0, TAU); ctx.fill();
+        break;
+      }
+      case "sakuraTree": {
+        ctx.strokeStyle = "#5a3a2b"; ctx.lineWidth = 7 * z; ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(sx, sy + 14 * z);
+        ctx.quadraticCurveTo(sx + 4 * z, sy - 12 * z, sx - 8 * z, sy - 30 * z); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(sx, sy - 4 * z);
+        ctx.quadraticCurveTo(sx + 14 * z, sy - 18 * z, sx + 24 * z, sy - 26 * z); ctx.stroke();
+        const pinks = ["#ffb7d5", "#ff9ec4", "#ffd3e6", "#ff8fb2"];
+        for (let i = 0; i < 7; i++) {
+          ctx.fillStyle = pinks[i % 4];
+          ctx.beginPath();
+          ctx.arc(sx + Math.sin(i * 2.4 + s.hue * 6) * 22 * z,
+                  sy - 34 * z + Math.cos(i * 1.9) * 12 * z, (17 - (i % 3) * 3) * z, 0, TAU);
+          ctx.fill();
+        }
+        ctx.fillStyle = "rgba(255,183,213,0.75)";
+        for (let i = 0; i < 6; i++) {
+          ctx.beginPath();
+          ctx.ellipse(sx + Math.sin(i * 3.1 + time * 0.8 + s.hue * 9) * 30 * z,
+                      sy + 10 * z + (i % 3) * 6 * z, 6 * z, 3 * z, i, 0, TAU);
+          ctx.fill();
+        }
+        break;
+      }
+      case "torii": {
+        ctx.save(); ctx.translate(sx, sy); ctx.rotate(s.angle || 0); ctx.scale(0.62, 0.62);
+        ctx.fillStyle = "#d63a2f";
+        ctx.fillRect(-26 * z, -6 * z, 7 * z, 34 * z); ctx.fillRect(19 * z, -6 * z, 7 * z, 34 * z);
+        ctx.beginPath(); ctx.moveTo(-38 * z, -22 * z); ctx.quadraticCurveTo(0, -34 * z, 38 * z, -22 * z);
+        ctx.lineTo(38 * z, -13 * z); ctx.quadraticCurveTo(0, -24 * z, -38 * z, -13 * z); ctx.closePath(); ctx.fill();
+        ctx.fillRect(-26 * z, -2 * z, 52 * z, 6 * z);
+        ctx.restore();
+        break;
+      }
+      case "lantern": {
+        ctx.fillStyle = "#8a93a6"; ctx.fillRect(sx - 3 * z, sy - 22 * z, 6 * z, 34 * z);
+        ctx.fillRect(sx - 12 * z, sy + 10 * z, 24 * z, 6 * z);
+        const glow = ctx.createRadialGradient(sx, sy - 34 * z, 2, sx, sy - 34 * z, 34 * z);
+        glow.addColorStop(0, "rgba(255,183,120,0.8)"); glow.addColorStop(1, "rgba(255,183,120,0)");
+        ctx.fillStyle = glow;
+        ctx.beginPath(); ctx.arc(sx, sy - 34 * z, 34 * z, 0, TAU); ctx.fill();
+        ctx.fillStyle = "#fff3d9"; ctx.fillRect(sx - 10 * z, sy - 46 * z, 20 * z, 24 * z);
+        ctx.strokeStyle = "#5a4632"; ctx.lineWidth = 2.4 * z; ctx.strokeRect(sx - 10 * z, sy - 46 * z, 20 * z, 24 * z);
+        ctx.fillStyle = "#2b2f42";
+        ctx.beginPath(); ctx.moveTo(sx - 16 * z, sy - 46 * z); ctx.lineTo(sx, sy - 60 * z);
+        ctx.lineTo(sx + 16 * z, sy - 46 * z); ctx.closePath(); ctx.fill();
+        break;
+      }
       default: {
         ctx.fillStyle = "#3f9142";
         ctx.beginPath(); ctx.arc(sx, sy - 12 * z, 17 * z, 0, TAU); ctx.fill();
@@ -586,10 +721,12 @@ export function drawKart(ctx, kart, sx, sy, zoom, time, isPlayer) {
   ctx.fillStyle = "rgba(0,0,0,0.30)";
   ctx.beginPath(); ctx.ellipse(3 * z, 8 * z, 28 * z, 14 * z, kart.angle, 0, TAU); ctx.fill();
   ctx.rotate(kart.angle);
-  if (kart.boostTime > 0) {
-    const flame = (30 + Math.sin(time * 42 + kart.slot) * 10) * z;
+  if (kart.boostTime > 0 || kart.goldenTime > 0) {
+    const golden = kart.goldenTime > 0;
+    const flame = ((golden ? 46 : 30) + Math.sin(time * 42 + kart.slot) * 10) * z;
     const grad = ctx.createLinearGradient(-20 * z, 0, -20 * z - flame, 0);
-    grad.addColorStop(0, "#fff3b0"); grad.addColorStop(0.45, "#ff9f1c"); grad.addColorStop(1, "rgba(230,59,78,0)");
+    grad.addColorStop(0, "#fff8d6"); grad.addColorStop(0.45, golden ? "#ffb300" : "#ff9f1c");
+    grad.addColorStop(1, golden ? "rgba(255,179,0,0)" : "rgba(230,59,78,0)");
     ctx.fillStyle = grad;
     ctx.beginPath(); ctx.moveTo(-19 * z, -9 * z); ctx.lineTo(-20 * z - flame, 0); ctx.lineTo(-19 * z, 9 * z); ctx.closePath(); ctx.fill();
   }
@@ -668,6 +805,27 @@ export function drawKart(ctx, kart, sx, sy, zoom, time, isPlayer) {
     ctx.strokeStyle = "rgba(255,255,255,0.55)"; ctx.lineWidth = 2 * rz;
     ctx.beginPath(); ctx.arc(sx, sy, 38 * rz, time * 2, time * 2 + 1.4); ctx.stroke();
   }
+  if (kart.goldenTime > 0) {                                  // Golden Mushroom crown
+    ctx.font = `${Math.round(24 * rz)}px Trebuchet MS, sans-serif`;
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText("🍄", sx + Math.sin(time * 6 + kart.slot) * 4, sy - 62 * rz);
+    ctx.strokeStyle = "rgba(255,179,0,0.85)"; ctx.lineWidth = 3 * rz;
+    ctx.beginPath(); ctx.arc(sx, sy, 40 * rz, time * 3, time * 3 + 4.2); ctx.stroke();
+  }
+  if (kart.frozenTime > 0) {                                  // Frost Nova ice block
+    ctx.fillStyle = "rgba(150,220,255,0.42)";
+    ctx.strokeStyle = "rgba(220,245,255,0.95)"; ctx.lineWidth = 3 * rz;
+    ctx.beginPath(); ctx.roundRect(sx - 40 * rz, sy - 40 * rz, 80 * rz, 80 * rz, 14 * rz);
+    ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = "rgba(255,255,255,0.8)"; ctx.lineWidth = 2 * rz;
+    ctx.beginPath();
+    ctx.moveTo(sx - 30 * rz, sy - 28 * rz); ctx.lineTo(sx - 6 * rz, sy - 4 * rz); ctx.lineTo(sx - 22 * rz, sy + 18 * rz);
+    ctx.moveTo(sx + 26 * rz, sy - 32 * rz); ctx.lineTo(sx + 8 * rz, sy - 6 * rz); ctx.lineTo(sx + 28 * rz, sy + 22 * rz);
+    ctx.stroke();
+    ctx.font = `${Math.round(26 * rz)}px Trebuchet MS, sans-serif`;
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText("❄", sx, sy - 58 * rz);
+  }
   if (kart.thunderTime > 0) {                                 // Thunder Drum bolt
     const bx = sx + Math.sin(time * 22 + kart.slot * 3) * 3, by = sy - 58 * rz;
     ctx.fillStyle = "#ffd94d";
@@ -710,9 +868,10 @@ export function drawWorld(ctx, state, w, h) {
   roadPath(ctx, track, cam, w, h, 0.012, theme.line);
   ctx.restore();
   // special surfaces: ice / lava cracks / wet sand patches
-  if (["snowcap", "volcano", "coral"].includes(track.def.id)) {
-    const col = track.def.id === "snowcap" ? "rgba(170,220,255,0.45)"
-      : track.def.id === "volcano" ? "rgba(255,110,30,0.5)" : "rgba(127,216,208,0.4)";
+  if (["snowcap", "volcano", "coral", "aurora", "sakura"].includes(track.def.id)) {
+    const col = track.def.id === "snowcap" || track.def.id === "aurora" ? "rgba(170,220,255,0.45)"
+      : track.def.id === "volcano" ? "rgba(255,110,30,0.5)"
+      : track.def.id === "sakura" ? "rgba(255,183,213,0.5)" : "rgba(127,216,208,0.4)";
     for (let i = 0; i < track.samples; i += 5) {
       if (Math.sin(i * 0.11) <= 0.86) continue;
       const c = track.center[i];
@@ -809,6 +968,18 @@ export function drawWorld(ctx, state, w, h) {
     ctx.beginPath(); ctx.arc(sx, sy, pt.size * cam.zoom, 0, TAU); ctx.fill();
     ctx.globalAlpha = 1;
   }
+  if (state.ghostKart && state.ghostKart.active) {            // Time Trial ghost
+    const [gx, gy] = toScreen(state.ghostKart.x, state.ghostKart.y);
+    if (gx > -90 && gy > -90 && gx < w + 90 && gy < h + 90) {
+      ctx.globalAlpha = 0.42;
+      drawKart(ctx, state.ghostKart, gx, gy, cam.zoom, state.time, false);
+      ctx.globalAlpha = 1;
+      ctx.font = "900 13px Trebuchet MS, sans-serif"; ctx.textAlign = "center";
+      ctx.lineWidth = 3.5; ctx.strokeStyle = "rgba(16,19,31,0.75)";
+      ctx.strokeText("👻 GHOST", gx, gy - 66 * cam.zoom);
+      ctx.fillStyle = "#bfe9ff"; ctx.fillText("👻 GHOST", gx, gy - 66 * cam.zoom);
+    }
+  }
   const sorted = [...state.karts].sort((a, b) => a.y - b.y);
   for (const kart of sorted) {
     const [sx, sy] = toScreen(kart.x, kart.y);
@@ -816,6 +987,37 @@ export function drawWorld(ctx, state, w, h) {
     drawKart(ctx, kart, sx, sy, cam.zoom, state.time, kart === state.karts[0]);
   }
   for (const b of scenery.banners) drawArch(ctx, track, cam, w, h, b.frac, b.label, b.color, false);
+  if (track.def.id === "aurora") {                            // night sky ribbons + stars
+    ctx.fillStyle = "rgba(10,16,44,0.16)"; ctx.fillRect(0, 0, w, h);
+    for (let band = 0; band < 3; band++) {
+      ctx.globalAlpha = 0.13 - band * 0.03;
+      ctx.strokeStyle = ["#37e0c8", "#7fd4ff", "#b04df0"][band];
+      ctx.lineWidth = 54 - band * 13; ctx.lineCap = "round";
+      ctx.beginPath();
+      for (let px = -60; px <= w + 60; px += 60) {
+        const py = 66 + band * 52 + Math.sin(px * 0.006 + state.time * 0.55 + band * 1.5) * 34;
+        if (px === -60) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1; ctx.fillStyle = "#ffffff";
+    for (let i = 0; i < 70; i++) {
+      const sx = (i * 173.3) % w, sy = (i * 97.7) % (h * 0.55);
+      ctx.globalAlpha = 0.35 + 0.6 * Math.abs(Math.sin(state.time * 1.8 + i * 2.1));
+      ctx.beginPath(); ctx.arc(sx, sy, 1.7, 0, TAU); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+  if (track.def.id === "sakura") {                            // drifting petal fall
+    for (let i = 0; i < 54; i++) {
+      const px = ((i * 149 + state.time * 46) % (w + 80)) - 40;
+      const py = ((i * 89 + state.time * 30) % (h + 60)) - 30;
+      ctx.fillStyle = "rgba(255,183,213,0.8)";
+      ctx.beginPath();
+      ctx.ellipse(px, py, 6.5, 3.8, i + state.time * 1.4, 0, TAU);
+      ctx.fill();
+    }
+  }
 }
 
 export function drawMinimap(ctx, state, x, y, size) {
@@ -837,6 +1039,10 @@ export function drawMinimap(ctx, state, x, y, size) {
   ctx.lineWidth = 5; ctx.strokeStyle = "#4c4f57"; ctx.stroke();
   ctx.fillStyle = "#ffd94d";
   ctx.beginPath(); ctx.arc(px(track.center[0][0]), py(track.center[0][1]), 4, 0, TAU); ctx.fill();
+  if (state.ghostKart && state.ghostKart.active) {
+    ctx.fillStyle = "rgba(191,233,255,0.85)";
+    ctx.beginPath(); ctx.arc(px(state.ghostKart.x), py(state.ghostKart.y), 5, 0, TAU); ctx.fill();
+  }
   for (const kart of state.karts) {
     ctx.fillStyle = kart.racer.color;
     ctx.strokeStyle = kart === state.karts[0] ? "#ffd94d" : "#ffffff";

@@ -45,7 +45,8 @@ export function aiInput(state, kart, dt) {
   if (kart.item && state.phase === "race") {
     kart.aiItemTimer = (kart.aiItemTimer || 0) - dt;
     if (kart.aiItemTimer <= 0) {
-      const use = (kart.item !== "comet" || kart.place > 1) && (kart.item !== "thunder" || kart.place > 2);
+      const use = (kart.item !== "comet" || kart.place > 1) && (kart.item !== "thunder" || kart.place > 2)
+        && (kart.item !== "frost" || kart.place > 1);
       if (use && state.rng() < 0.75) { useItem(state, kart); state.events.push({ type: "aiitem", kart }); }
       kart.aiItemTimer = 1.2 + state.rng() * 2.4;
     }

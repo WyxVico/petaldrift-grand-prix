@@ -1,4 +1,4 @@
-// tracks.js — six original circuits, spline sampling, road geometry queries.
+// tracks.js — eight original circuits, spline sampling, road geometry queries.
 
 export const TRACKS = [
   {
@@ -50,6 +50,24 @@ export const TRACKS = [
              speckle: ["#f8ecc4","#e3c98d","#7fd8d0","#ff7d9c"], sky: "#aee7ff", accent: "#ff7d9c" },
     points: [[0,-590],[410,-530],[620,-280],[440,-40],[680,200],[490,470],[110,560],[-250,430],[-580,520],[-690,200],[-460,-40],[-650,-330],[-370,-530],[-140,-440]],
     itemRows: [0.10, 0.32, 0.56, 0.80], boostPads: [0.26, 0.72], shortcut: { from: 0.62, to: 0.70 },
+  },
+  {
+    id: "aurora", name: "Aurora Tundra", sub: "Night ice, igloos & a frozen-lake shortcut",
+    laps: 3, roadHalf: 92,
+    theme: { ground: "#26355e", groundAlt: "#212f54", road: "#3d4a6b", kerbA: "#eaf6ff", kerbB: "#37e0c8",
+             line: "#bfe9ff", decor: "pine", decorSet: ["pine","iceCrystal","igloo","lamp","snowman","sign"],
+             speckle: ["#ffffff","#9fd8ff","#37e0c8","#b04df0"], sky: "#101a3a", accent: "#37e0c8" },
+    points: [[0,-610],[380,-570],[650,-360],[470,-90],[730,120],[540,410],[170,560],[-190,440],[-550,570],[-710,240],[-470,-10],[-680,-300],[-420,-540],[-150,-450]],
+    itemRows: [0.09, 0.31, 0.55, 0.79], boostPads: [0.21, 0.67], shortcut: { from: 0.47, to: 0.55 },
+  },
+  {
+    id: "sakura", name: "Sakura Shrine", sub: "Petal carpets, torii gates & a shrine climb",
+    laps: 3, roadHalf: 88,
+    theme: { ground: "#7fae5f", groundAlt: "#74a356", road: "#5b5560", kerbA: "#fff5f8", kerbB: "#e63b6e",
+             line: "#ffe3ee", decor: "sakuraTree", decorSet: ["sakuraTree","sakuraTree","torii","lantern","flower","sign"],
+             speckle: ["#ffb7d5","#fff5f8","#ff8fb2","#fff3b0"], sky: "#ffd9e8", accent: "#ff5d9e" },
+    points: [[0,-590],[400,-540],[630,-300],[450,-50],[700,180],[510,450],[130,560],[-230,430],[-570,530],[-700,210],[-460,-30],[-660,-330],[-390,-530],[-140,-440]],
+    itemRows: [0.10, 0.33, 0.57, 0.81], boostPads: [0.25, 0.71], shortcut: { from: 0.60, to: 0.68 },
   },
 ];
 

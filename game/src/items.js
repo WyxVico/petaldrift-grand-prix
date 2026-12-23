@@ -1,4 +1,4 @@
-// items.js — eight comeback items, item boxes, projectiles and hazards.
+// items.js — ten comeback items, item boxes, projectiles and hazards.
 
 export const ITEMS = {
   pepper: { name: "Rocket Pepper", icon: "🌶", color: "#e63b4e", blurb: "Triple boost" },
@@ -9,6 +9,8 @@ export const ITEMS = {
   magnet: { name: "Magnet Ring",   icon: "◎", color: "#b04df0", blurb: "Pulls you toward 1st" },
   petals: { name: "Triple Petals", icon: "✿", color: "#ff7d9c", blurb: "Three orbiting guards" },
   thunder:{ name: "Thunder Drum",  icon: "⚡", color: "#ffd94d", blurb: "Shrinks every rival" },
+  frost:  { name: "Frost Nova",    icon: "❄", color: "#7fd4ff", blurb: "Freezes the karts ahead" },
+  golden: { name: "Golden Mushroom", icon: "🍄", color: "#ffb300", blurb: "6s of pulsing boost" },
 };
 
 // Weighted by race position: leaders get defence, trailers get comebacks.
@@ -19,6 +21,7 @@ export function rollItem(place, fieldSize, rng) {
     ["comet", 1.2 + 2.2 * t], ["petals", 0.9 + 1.5 * t],
     ["star", 0.25 + 2.4 * t * t], ["magnet", 0.1 + 1.8 * t * t],
     ["thunder", 0.03 + 1.15 * t * t * t],
+    ["frost", 0.08 + 2.1 * t], ["golden", 0.08 + 1.7 * t * t],
   ];
   let sum = 0; for (const [, w] of table) sum += w;
   let r = rng() * sum;
@@ -59,6 +62,19 @@ export function useItem(state, kart) {
                          owner: kart, life: 22, born: state.time });
   }
   if (id === "petals") kart.petals = 3;
+  if (id === "golden") { kart.goldenTime = 6; kart.boostTime = Math.max(kart.boostTime, 0.4); kart.boostPower = 1.36; }
+  if (id === "frost") {
+    // Freeze the four nearest rivals ahead of you in an ice block.
+    const ahead = state.karts.filter((k) => k !== kart && !k.finished && k.totalProgress > kart.totalProgress)
+      .sort((a, b) => a.totalProgress - b.totalProgress).slice(0, 4);
+    for (const other of ahead) {
+      if (other.starTime > 0) continue;
+      if (other.shieldTime > 0) { other.shieldTime = 0; state.events.push({ type: "shieldpop", kart: other }); continue; }
+      other.frozenTime = 2.3; other.speed *= 0.35; other.drift = 0; other.driftCharge = 0;
+      state.events.push({ type: "frozen", kart: other });
+    }
+    state.events.push({ type: "frostnova", kart });
+  }
   if (id === "thunder") {
     for (const other of state.karts) {
       if (other === kart || other.finished) continue;

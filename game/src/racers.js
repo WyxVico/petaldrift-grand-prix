@@ -1,4 +1,4 @@
-// racers.js — the twelve original racers, kart physics, drift and boost feel.
+// racers.js — the sixteen original racers, kart physics, drift and boost feel.
 
 export const RACERS = [
   { name: "You",    color: "#e63b4e", suit: "#ffd94d", skill: 1.00, aggression: 0.5 },
@@ -13,10 +13,14 @@ export const RACERS = [
   { name: "Fern",   color: "#7ac74f", suit: "#fff3b0", skill: 0.96,  aggression: 0.35 },
   { name: "Vesper", color: "#ff5d9e", suit: "#2b2f42", skill: 0.972, aggression: 0.65 },
   { name: "Dune",   color: "#d9a05b", suit: "#5a3a1e", skill: 0.938, aggression: 0.55 },
+  { name: "Yuki",   color: "#eaf6ff", suit: "#2e7fa8", skill: 0.988, aggression: 0.45 },
+  { name: "Atlas",  color: "#1e7a6e", suit: "#ffd94d", skill: 0.968, aggression: 0.95 },
+  { name: "Ivy",    color: "#c2185b", suit: "#eaffea", skill: 0.958, aggression: 0.75 },
+  { name: "Nova",   color: "#5e35b1", suit: "#37e0c8", skill: 0.978, aggression: 0.6 },
 ];
 
-// Cup points for places 1..12.
-export const POINTS = [25, 20, 16, 13, 11, 9, 7, 5, 4, 3, 2, 1];
+// Cup points for places 1..16.
+export const POINTS = [30, 25, 21, 18, 15, 13, 11, 9, 7, 6, 5, 4, 3, 2, 1, 1];
 
 // Engine classes: top speed and AI strength scale with cc.
 export const CC_CLASSES = [
@@ -29,7 +33,7 @@ export function makeKart(racer, slot) {
   return {
     racer, slot, x: 0, y: 0, angle: 0, vx: 0, vy: 0, speed: 0,
     steerVis: 0, drift: 0, driftCharge: 0, boostTime: 0, boostPower: 0,
-    spinTime: 0, shieldTime: 0, starTime: 0, slowTime: 0, thunderTime: 0,
+    spinTime: 0, shieldTime: 0, starTime: 0, slowTime: 0, thunderTime: 0, frozenTime: 0, goldenTime: 0,
     petals: 0, petalCool: 0, speedScale: 1, placeDelta: 0, placeTimer: 0, markTimer: 0,
     lap: 1, progress: 0, totalProgress: 0, trackIndex: 0, lateral: 0,
     item: null, itemRoll: 0, finished: false, finishTime: 0, place: slot + 1,
@@ -48,7 +52,12 @@ export function stepKart(kart, input, dt, surface) {
     * (kart.slowTime > 0 ? 0.55 : 1) * (kart.thunderTime > 0 ? 0.62 : 1)
     * (surface.lava ? 0.78 : 1) * (surface.sand ? 0.82 : 1);
   const accel = 340 * (kart.speedScale || 1);
-  if (kart.spinTime > 0) {
+  if (kart.frozenTime > 0) {
+    // Frost Nova ice block: no steering, no throttle, slides to a stop.
+    kart.frozenTime = Math.max(0, kart.frozenTime - dt);
+    kart.speed *= Math.pow(0.05, dt);
+    kart.drift = 0; kart.driftCharge = 0;
+  } else if (kart.spinTime > 0) {
     kart.spinTime -= dt;
     kart.angle += dt * 11;
     kart.vx *= Math.pow(0.12, dt); kart.vy *= Math.pow(0.12, dt);
@@ -74,6 +83,13 @@ export function stepKart(kart, input, dt, surface) {
     if (input.throttle) target = maxSpeed;
     if (input.brake) target = kart.speed > 30 ? 0 : -150;
     if (kart.boostTime > 0) { kart.boostTime -= dt; target = Math.max(target, base * kart.boostPower); }
+    // Golden Mushroom: six seconds of pulsing boost that keeps re-firing.
+    if (kart.goldenTime > 0) {
+      kart.goldenTime = Math.max(0, kart.goldenTime - dt);
+      const pulse = 1.30 + Math.sin(kart.goldenTime * 7) * 0.09;
+      target = Math.max(target, base * pulse);
+      kart.boostTime = Math.max(kart.boostTime, 0.12); kart.boostPower = pulse;
+    }
     const rate = target > kart.speed ? accel : 520;
     kart.speed += clamp(target - kart.speed, -rate * dt, rate * dt);
   }

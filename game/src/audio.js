@@ -52,4 +52,6 @@ export const sfx = {
   click: () => tone(700, 0.06, "triangle", 0.07),
   thunder: () => { tone(160, 0.5, "square", 0.14, 45); tone(90, 0.7, "sawtooth", 0.1, 38, 0.05); },
   petal: () => { tone(880, 0.12, "sine", 0.1); tone(1174, 0.16, "sine", 0.1, null, 0.09); },
+  frost: () => { tone(1560, 0.3, "sine", 0.1, 620); tone(2090, 0.22, "triangle", 0.07, 880, 0.05); },
+  golden: () => [660, 880, 1100, 1320].forEach((f, i) => tone(f, 0.16, "triangle", 0.1, null, i * 0.07)),
 };
